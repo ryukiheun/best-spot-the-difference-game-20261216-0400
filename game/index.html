@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin Domes — Mars Greenhouse Spot the Difference</title>
+<meta name="description" content="Two pictures of a Mars greenhouse colony that look the same — they are not. Find every difference across three levels before the clock runs out.">
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #0b0f2c;
+    display: flex; align-items: center; justify-content: center;
+    font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  #game {
+    width: min(100vw, 160vh);
+    aspect-ratio: 1280 / 800;
+    display: block;
+    outline: none;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #game:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+  .visually-hidden {
+    position: absolute; width: 1px; height: 1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="800" tabindex="0" role="img"
+  aria-label="Twin Domes spot the difference game. Two near-identical pictures of a Mars colony side by side; click where they differ. Press H for a hint, P to pause, arrow keys and Enter to mark with the keyboard."></canvas>
+<p id="live" class="visually-hidden" aria-live="polite"></p>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
