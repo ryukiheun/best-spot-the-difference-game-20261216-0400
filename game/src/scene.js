@@ -247,6 +247,16 @@ const SHAPES = {
   },
 };
 
+// Per-shape draw scale: keeps every shape's farthest drawn point inside its
+// config `reach` (and therefore inside the tolerance radius r and the
+// found-marker ring). Shapes not listed draw at natural size.
+const SHAPE_SCALE = {
+  flower: 0.88, plant: 0.82, lamp: 0.88, tank: 0.78, flag: 0.84,
+  mushroom: 0.88, cat: 0.82, fin: 0.8, crate: 0.95, antenna: 0.78,
+  balloon: 0.85, sign: 0.88, solar: 0.78, moon: 0.95, satellite: 0.72,
+  telescope: 0.82, rock: 0.9, comet: 0.68,
+};
+
 function starPts(cx, cy, outer, inner) {
   const pts = [];
   for (let i = 0; i < 10; i++) {
@@ -268,11 +278,28 @@ function skyAndGround(ctx, level, night) {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, PANEL_W, PANEL_H);
   if (night) {
-    for (let i = 0; i < 90; i++) {
+    // milky-way band + dense starfield (identical both panels)
+    ctx.save();
+    ctx.translate(302, 190); ctx.rotate(-0.42);
+    for (let i = 0; i < 130; i++) {
+      const x = (seeded(i * 11 + 5) - 0.5) * 760;
+      const y = (seeded(i * 11 + 6) - 0.5) * 120;
+      circle(ctx, x, y, 0.8 + seeded(i * 11 + 7) * 1.8, `rgba(220,225,255,${0.25 + seeded(i) * 0.6})`);
+    }
+    ctx.restore();
+    for (let i = 0; i < 150; i++) {
       const x = seeded(i * 3 + 1) * PANEL_W;
-      const y = seeded(i * 3 + 2) * 400;
+      const y = seeded(i * 3 + 2) * 420;
       const r = 1 + seeded(i * 3 + 3) * 2.2;
       circle(ctx, x, y, r, `rgba(255,255,255,${0.45 + seeded(i) * 0.55})`);
+    }
+    // distant ridge + far domes on the horizon
+    poly(ctx, [[-10, 436], [90, 386], [210, 414], [330, 378], [470, 412], [620, 388], [620, 436]], 'rgba(42,26,77,0.65)');
+    for (const [x, r] of [[64, 34], [540, 42]]) {
+      ctx.beginPath(); ctx.arc(x, 438, r, Math.PI, 0); ctx.closePath();
+      ctx.fillStyle = 'rgba(120,230,225,0.20)'; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(46,196,182,0.55)'; ctx.stroke();
+      circle(ctx, x, 438 - r + 12, 4, '#ffd23f');
     }
     // aurora ribbons
     for (let band = 0; band < 3; band++) {
@@ -288,19 +315,33 @@ function skyAndGround(ctx, level, night) {
   } else {
     circle(ctx, 512, 86, 58, 'rgba(255,240,180,0.45)');
     circle(ctx, 512, 86, 42, '#fff3b0');
-    // distant mesas
+    // wind-blown dust motes across the sky (identical both panels)
+    for (let i = 0; i < 70; i++) {
+      const x = seeded(i * 13 + 2) * PANEL_W;
+      const y = seeded(i * 13 + 3) * 420;
+      circle(ctx, x, y, 1 + seeded(i * 13 + 4) * 2, `rgba(255,235,200,${0.25 + seeded(i) * 0.4})`);
+    }
+    // layered distant mesas + far colony domes on the horizon
+    poly(ctx, [[-10, 436], [60, 382], [220, 382], [290, 436]], 'rgba(170,70,40,0.38)');
+    poly(ctx, [[320, 436], [420, 392], [580, 392], [620, 436]], 'rgba(170,70,40,0.34)');
     poly(ctx, [[-10, 436], [70, 356], [190, 356], [250, 436]], 'rgba(140,50,30,0.55)');
     poly(ctx, [[360, 436], [450, 372], [560, 372], [620, 436]], 'rgba(140,50,30,0.45)');
+    for (const [x, r] of [[286, 30], [566, 24]]) {
+      ctx.beginPath(); ctx.arc(x, 438, r, Math.PI, 0); ctx.closePath();
+      ctx.fillStyle = 'rgba(120,230,225,0.28)'; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(14,124,134,0.6)'; ctx.stroke();
+      rr(ctx, x - 7, 420, 14, 18, 6, 'rgba(14,124,134,0.7)');
+    }
     // drifting clouds + distant birds (identical both panels)
-    for (const [cx, cy, s] of [[296, 82, 1], [452, 168, 0.75], [150, 196, 0.6]]) {
+    for (const [cx, cy, s] of [[296, 82, 1], [452, 168, 0.75], [150, 196, 0.6], [96, 96, 0.55], [540, 286, 0.65], [356, 250, 0.5]]) {
       ellipse(ctx, cx, cy, 58 * s, 20 * s, 0, 'rgba(255,255,255,0.55)');
       ellipse(ctx, cx - 34 * s, cy + 6 * s, 38 * s, 15 * s, 0, 'rgba(255,255,255,0.5)');
       ellipse(ctx, cx + 36 * s, cy + 5 * s, 42 * s, 16 * s, 0, 'rgba(255,255,255,0.5)');
     }
-    for (const [bx, by] of [[392, 116], [438, 92], [206, 128]]) {
+    for (const [bx, by] of [[392, 116], [438, 92], [206, 128], [330, 150], [520, 210]]) {
+      ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(38,50,56,0.65)'; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(bx - 11, by, 11, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
-      ctx.beginPath(); ctx.arc(bx + 11, by, 11, Math.PI * 1.15, Math.PI * 1.85);
-      ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(38,50,56,0.65)'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(bx + 11, by, 11, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
     }
     // small planet + ring, upper left sky furniture (identical both panels)
     circle(ctx, 70, 228, 19, '#2ec4b6');
@@ -317,6 +358,24 @@ function skyAndGround(ctx, level, night) {
   for (let i = 0; i < 9; i++) {
     ellipse(ctx, 60 + i * 62, 566 + (i % 2) * 16, 22, 8, 0, 'rgba(255,235,200,0.35)');
   }
+  // pebbles, small rocks and dry tufts scattered over the ground band
+  for (let i = 0; i < 46; i++) {
+    const x = 16 + seeded(i * 17 + 21) * (PANEL_W - 32);
+    const y = 446 + seeded(i * 17 + 22) * 146;
+    ellipse(ctx, x, y, 3 + seeded(i * 17 + 23) * 7, 2 + seeded(i) * 3, 0,
+      i % 3 ? 'rgba(0,0,0,0.20)' : 'rgba(255,220,180,0.30)');
+  }
+  for (let i = 0; i < 18; i++) {
+    const x = 24 + seeded(i * 19 + 31) * (PANEL_W - 48);
+    const y = 462 + seeded(i * 19 + 32) * 126;
+    for (let b = -1; b <= 1; b++) {
+      line(ctx, x, y, x + b * 7, y - 13 - Math.abs(b) * -3, 3,
+        night ? 'rgba(46,196,182,0.55)' : 'rgba(120,70,30,0.55)');
+    }
+  }
+  // horizon shadow strip where ground meets sky
+  ctx.fillStyle = 'rgba(0,0,0,0.14)';
+  ctx.fillRect(0, 432, PANEL_W, 8);
 }
 
 function backdropGreenhouse(ctx, level) {
@@ -368,6 +427,22 @@ function backdropGreenhouse(ctx, level) {
   circle(ctx, 284, 532, 8, '#123c69'); circle(ctx, 314, 532, 8, '#123c69');
   line(ctx, 336, 522, 366, 496, 8, '#90a4ae');
   circle(ctx, 368, 494, 9, '#4dd8ff');
+  // hanging planters + side shelves with seedling pots (shared furniture)
+  for (const [x, y] of [[120, 392], [486, 392], [302, 404]]) {
+    line(ctx, x, y - 46, x, y - 8, 3, 'rgba(38,50,56,0.65)');
+    poly(ctx, [[x - 22, y - 8], [x + 22, y - 8], [x + 14, y + 16], [x - 14, y + 16]], '#b5541e');
+    for (let i = -2; i <= 2; i++) ellipse(ctx, x + i * 11, y - 16 - (2 - Math.abs(i)) * 5, 9, 15, i * 0.4, i % 2 ? '#2ec4b6' : '#1d9e75');
+  }
+  for (const x of [58, 500]) {
+    rr(ctx, x, 452, 52, 8, 3, '#7a3b12');
+    for (let i = 0; i < 3; i++) {
+      poly(ctx, [[x + 4 + i * 17, 452], [x + 17 + i * 17, 452], [x + 14 + i * 17, 466], [x + 7 + i * 17, 466]], '#d2691e');
+      ellipse(ctx, x + 10 + i * 17, 442, 7, 11, (i - 1) * 0.35, '#27ae60');
+    }
+  }
+  // irrigation pipe running behind the planter row
+  line(ctx, 40, 486, 564, 486, 6, 'rgba(84,110,122,0.8)');
+  for (let x = 70; x < 560; x += 56) circle(ctx, x, 486, 5, '#90a4ae');
 }
 
 function backdropRocketYard(ctx, level) {
@@ -415,6 +490,26 @@ function backdropRocketYard(ctx, level) {
   rr(ctx, 508, 448, 62, 52, 5, '#c97b3f');
   line(ctx, 508, 448, 570, 500, 6, 'rgba(90,45,10,0.5)');
   line(ctx, 570, 448, 508, 500, 6, 'rgba(90,45,10,0.5)');
+  // launch-pad markings, fuel hose, cones and a second drum row
+  ctx.beginPath(); ctx.ellipse(252, 548, 150, 26, 0, 0, TAU);
+  ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(255,210,63,0.55)'; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(252, 548, 96, 16, 0, 0, TAU);
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,248,236,0.4)'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(330, 522); ctx.quadraticCurveTo(420, 566, 520, 540);
+  ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(38,50,56,0.75)'; ctx.lineCap = 'round'; ctx.stroke();
+  for (const x of [86, 356, 586]) {
+    poly(ctx, [[x - 14, 580], [x + 14, 580], [x, 544]], '#f4a261');
+    rr(ctx, x - 9, 562, 18, 7, 2, '#fff3e0');
+  }
+  for (const [x, c] of [[196, '#e63946'], [556, '#0e7c86']]) {
+    rr(ctx, x, 516, 32, 50, 8, c);
+    rr(ctx, x, 532, 32, 7, 3, 'rgba(255,255,255,0.5)');
+  }
+  // distant service mast with blinking-style beacon (shared, static)
+  line(ctx, 588, 438, 588, 330, 6, '#546e7a');
+  line(ctx, 568, 356, 608, 356, 5, '#78909c');
+  circle(ctx, 588, 324, 7, '#e63946');
+  circle(ctx, 588, 324, 13, 'rgba(230,57,70,0.3)');
 }
 
 function backdropObservatory(ctx, level) {
@@ -438,6 +533,20 @@ function backdropObservatory(ctx, level) {
     line(ctx, x, 512, x, 470, 6, '#263238');
     circle(ctx, x, 458, 20, 'rgba(255,183,3,0.30)');
     circle(ctx, x, 458, 11, '#ffb703');
+  }
+  // pine silhouettes flanking the hill (shared furniture)
+  for (const [x, s] of [[36, 1], [74, 0.75], [566, 0.9], [596, 0.65]]) {
+    line(ctx, x, 500, x, 452, 7 * s, '#2a1a4d');
+    for (let tier = 0; tier < 3; tier++) {
+      const w = (44 - tier * 11) * s;
+      const y = 470 - tier * 34 * s;
+      poly(ctx, [[x - w, y], [x + w, y], [x, y - 46 * s]], tier % 2 ? '#1d3a5f' : '#17304f');
+    }
+    circle(ctx, x, 470 - 3 * 34 * s - 40 * s, 3.5, '#ffe66d');
+  }
+  // stepping-stone path to the observatory door
+  for (let i = 0; i < 6; i++) {
+    ellipse(ctx, 446 + (i % 2 ? 16 : -16), 512 + i * 15, 24 - i, 7, 0, 'rgba(255,235,200,0.28)');
   }
   // glowing ground plants
   for (let i = 0; i < 14; i++) {
@@ -464,6 +573,8 @@ export function drawPanel(ctx, level, side) {
     if (!variant) continue; // missing / extra: absent on this side
     ctx.save();
     ctx.translate(d.x + (variant.dx ?? 0), d.y + (variant.dy ?? 0));
+    const s = SHAPE_SCALE[d.shape] ?? 1;
+    if (s !== 1) ctx.scale(s, s);
     SHAPES[d.shape](ctx, variant);
     ctx.restore();
   }

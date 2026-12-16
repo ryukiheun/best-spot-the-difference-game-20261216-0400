@@ -36,10 +36,13 @@ export function buttonRects(g) {
     { id: 'hint', label: `💡 HINT ×${g.hintsLeft}`, disabled: g.phase !== PHASE.PLAY || g.hintsLeft <= 0 || g.hintCooldownS > 0 },
     { id: 'pause', label: g.phase === PHASE.PAUSED ? '▶ RESUME' : '❚❚ PAUSE', disabled: ![PHASE.PLAY, PHASE.PAUSED].includes(g.phase) },
     { id: 'mute', label: g.muted ? '🔇 MUTED' : '🔊 SOUND', disabled: false },
-    { id: 'help', label: '? HELP', disabled: false },
+    { id: 'help', label: '? HELP', disabled: ![PHASE.START, PHASE.PLAY, PHASE.PAUSED, PHASE.HELP].includes(g.phase) },
   ];
-  return defs.map((d, i) => ({ ...d, x: 1280 - 24 - (defs.length - i) * 142 + 10, y, w: 132, h: 54 }));
+  return defs.map((d, i) => ({ ...d, x: VIEW_W - 24 - (defs.length - i) * 142 + 10, y, w: 132, h: 54 }));
 }
+
+/** Found-marker ring radius: encloses the whole drawn shape (config reach). */
+export const markerRadius = (d) => Math.max(34, d.r - 2);
 
 /** The one big primary button on overlay cards, or null during play. */
 export function primaryRect(g) {
@@ -86,14 +89,21 @@ function drawHud(ctx, g, t) {
   const timerFill = urgent && Math.sin(t * 8) > 0 ? RED : PAPER;
   text(ctx, `⏱ ${formatTime(g.timeLeftS)}`, 1256, 34, 42, timerFill, 'right', 900);
   text(ctx, `SCORE ${g.score.toLocaleString('en-US')}`, 1256, 72, 21, AMBER, 'right', 800);
-  if (g.combo >= 2 && g.phase === PHASE.PLAY) {
-    text(ctx, `COMBO ×${g.combo}`, 1256, 96, 18, '#ff70a6', 'right', 900);
-  }
   // time bar across the top of the panels
   const frac = Math.max(0, Math.min(1, g.timeLeftS / levelOf(g).timeS));
-  rr(ctx, 24, 100, VIEW_W - 48, 0.1, 0, 'rgba(255,255,255,0)');
   rr(ctx, 24, 98, VIEW_W - 48, 5, 3, 'rgba(255,255,255,0.18)');
   rr(ctx, 24, 98, (VIEW_W - 48) * frac, 5, 3, urgent ? RED : TEAL);
+  // combo indicator: pill under the level name with a draining window bar,
+  // so a +450 toast reads as a system the player can see building.
+  if (g.combo >= 2 && g.phase === PHASE.PLAY) {
+    const w = 210;
+    rr(ctx, 24, 77, w, 24, 12, 'rgba(230,57,70,0.92)');
+    ctx.lineWidth = 2; ctx.strokeStyle = PAPER;
+    ctx.beginPath(); ctx.roundRect(24, 77, w, 24, 12); ctx.stroke();
+    text(ctx, `🔥 COMBO ×${g.combo} · next +${300 + g.combo * 50}`, 24 + w / 2, 90, 16, '#ffffff', 'center', 900);
+    const cw = Math.max(0, Math.min(1, g.comboTimerS / 6)) * (w - 16);
+    rr(ctx, 32, 98, cw, 3, 2, AMBER);
+  }
 }
 
 function drawFoundMarker(ctx, x, y, r, t, index) {
@@ -142,7 +152,7 @@ function drawPanelFrame(ctx, g, side, originX, t, shakeX) {
   }
   // found markers on BOTH panels
   levelOf(g).diffs.forEach((d, i) => {
-    if (g.found.has(d.id)) drawFoundMarker(ctx, d.x, d.y, Math.max(34, d.r - 6), t, i);
+    if (g.found.has(d.id)) drawFoundMarker(ctx, d.x, d.y, markerRadius(d), t, i);
   });
   // sparkles
   for (const s of g.sparkles) {
@@ -177,22 +187,33 @@ function drawPanelFrame(ctx, g, side, originX, t, shakeX) {
   ctx.restore();
 }
 
+/**
+ * Toast lives in the footer strip between the FOUND counter and the
+ * buttons (panels end at y=708, footer starts below), so it can never
+ * cover panel art or a found marker.
+ */
 function drawToast(ctx, g) {
-  if (!g.toast) return;
-  ctx.font = `900 27px ${FONT}`;
-  const w = Math.min(980, ctx.measureText(g.toast.text).width + 64);
-  const x = VIEW_W / 2 - w / 2;
-  const y = 654;
-  rr(ctx, x, y, w, 52, 26, 'rgba(16,23,54,0.94)');
+  if (!g.toast || g.phase !== PHASE.PLAY) return;
+  ctx.font = `900 21px ${FONT}`;
+  const w = Math.min(486, ctx.measureText(g.toast.text).width + 44);
+  const cx = 450; // centre of the free footer space (counter | buttons)
+  const x = cx - w / 2;
+  const y = 728;
+  rr(ctx, x, y, w, 50, 25, 'rgba(16,23,54,0.96)');
   ctx.lineWidth = 3.5; ctx.strokeStyle = AMBER;
-  ctx.beginPath(); ctx.roundRect(x, y, w, 52, 26); ctx.stroke();
-  text(ctx, g.toast.text, VIEW_W / 2, y + 27, 27, PAPER, 'center', 900);
+  ctx.beginPath(); ctx.roundRect(x, y, w, 50, 25); ctx.stroke();
+  text(ctx, g.toast.text, cx, y + 26, 21, PAPER, 'center', 900);
 }
 
 function drawBottomBar(ctx, g, hoverId) {
+  // End-of-level cards stand alone: no dimmed live buttons behind them
+  // (a finished game showing "HINT ×3" only invites confusion).
+  if ([PHASE.CLEAR, PHASE.WIN, PHASE.TIMEUP].includes(g.phase)) return;
   const total = levelOf(g).diffs.length;
   text(ctx, `FOUND ${g.found.size}/${total}`, 24, 748, 26, PAPER, 'left', 900);
-  text(ctx, 'Click either picture where they differ', 24, 778, 17, 'rgba(255,248,236,0.72)', 'left', 600);
+  if (!g.toast || g.phase !== PHASE.PLAY) {
+    text(ctx, 'Click either picture where they differ', 450, 755, 18, 'rgba(255,248,236,0.72)', 'center', 600);
+  }
   for (const b of buttonRects(g)) {
     const hover = hoverId === b.id && !b.disabled;
     rr(ctx, b.x, b.y, b.w, b.h, 16, b.disabled ? 'rgba(255,255,255,0.10)' : hover ? TEAL : 'rgba(255,255,255,0.16)');
